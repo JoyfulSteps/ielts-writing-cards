@@ -20,11 +20,13 @@
   // ---------- state ----------
   let showAll = store.get("backAll", false);
   let extra = store.get("extra", false);
+  // Filter by the Phrases page (Settings): "yes" = only cards that have phrases there (ph), "no" = only cards that have none
+  let phf = store.get("phf", "all");
   let textSize = store.get("size", 15);
   let mine = store.get("mine", {}); // card id → { n: times wrong, first, last }
   const opened = new Set();
   const closed = new Set();
-  const inBook = (c) => extra || c.p === 1;
+  const inBook = (c) => (extra || c.p === 1) && (phf === "all" || (phf === "yes") === !!c.ph);
   const isOpen = (i) => (showAll && !closed.has(i)) || opened.has(i);
   const today = () => new Date().toISOString().slice(0, 10);
 
@@ -187,6 +189,7 @@
     const c = cards[i];
     opened.add(i);
     closed.delete(i);
+    if (!inBook(c) && (extra || c.p === 1)) { setPhf("all"); toast("Đã bỏ lọc Phrases để mở thẻ này"); }
     if (!inBook(c)) {
       // E cards are not in the book unless turned on in Settings: show the card by itself.
       showResults(`<div class="rhead"><span class="grow">Not on paper (Error card). Turn on E cards in Settings to see it in the book.</span></div>` +
@@ -447,6 +450,35 @@
   $("gear").addEventListener("click", () => $("settings").showModal());
   $("sizeDown").addEventListener("click", () => { textSize = Math.max(12, textSize - 1); store.set("size", textSize); applySize(); });
   $("sizeUp").addEventListener("click", () => { textSize = Math.min(22, textSize + 1); store.set("size", textSize); applySize(); });
+
+  // ---------- filter by Phrases (Settings) ----------
+  const paperOk = (c) => extra || c.p === 1;
+  function phCounts() {
+    const base = cards.filter(paperOk);
+    const yes = base.filter((c) => c.ph).length;
+    const n = { all: base.length, yes, no: base.length - yes };
+    const name = { all: "Mọi thẻ", yes: "Có trong Phrases", no: "Chưa có trong Phrases" };
+    for (const o of $("setPh").options) o.textContent = `${name[o.value]} (${n[o.value].toLocaleString("vi-VN")})`;
+    $("setPh").value = phf;
+    return n;
+  }
+  function phNote() {
+    const note = $("phnote");
+    note.hidden = phf === "all";
+    if (note.hidden) return;
+    const n = phCounts();
+    note.innerHTML = `Chỉ hiện thẻ ${phf === "yes" ? "có" : "chưa có"} trong Phrases: <b>${n[phf].toLocaleString("vi-VN")}</b> / ${n.all.toLocaleString("vi-VN")} <button type="button" id="phOff">Bỏ lọc</button>`;
+  }
+  function setPhf(v) {
+    phf = v;
+    store.set("phf", v);
+    renderBook();
+    phNote();
+    if (!book.hidden) { scrollTo(0, 0); trackLesson(); }
+  }
+  $("setPh").addEventListener("change", (ev) => setPhf(ev.target.value));
+  $("gear").addEventListener("click", phCounts);
+  $("phnote").addEventListener("click", (ev) => { if (ev.target.id === "phOff") setPhf("all"); });
   $("setExtra").addEventListener("change", (ev) => {
     extra = ev.target.checked;
     store.set("extra", extra);
@@ -475,6 +507,7 @@
   updateMineCount();
   buildJump();
   renderBook();
+  phNote();
   showWhere();
   route();
   started = true;

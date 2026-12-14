@@ -141,3 +141,9 @@ dialog::backdrop { background: rgba(0, 0, 0, .4); }
 .phr .lbl { margin-right: 6px; }
 .phr a { color: var(--accent); white-space: nowrap; }
 .phr .phmore { min-height: 26px; padding: 0 8px; font-size: 12px; color: var(--soft); }
+
+/* note on top while the Phrases filter (Settings) is on */
+.phnote { position: sticky; top: var(--bar); z-index: 4; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 6px max(12px, env(safe-area-inset-left)); background: var(--tint); border-bottom: 1px solid var(--line); font-size: 13px; }
+.phnote button { min-height: 30px; padding: 2px 10px; margin-left: auto; }
+#setPh { min-height: 34px; max-width: 62%; }
