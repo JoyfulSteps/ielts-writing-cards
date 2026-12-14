@@ -1,5 +1,5 @@
-// Offline support. 277ff88bd5 is filled in by build_site.py, so each build refreshes the cached files.
-const BUILD = "277ff88bd5";
+// Offline support. eb2c0eb5e4 is filled in by build_site.py, so each build refreshes the cached files.
+const BUILD = "eb2c0eb5e4";
 const APP_CACHE = "wcards-app-" + BUILD;
 const APP_FILES = ["./", "index.html", "app.css", "app.js", "search.js", "data.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
 

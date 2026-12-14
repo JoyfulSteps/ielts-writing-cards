@@ -42,7 +42,14 @@
       `<button type="button" class="flip" data-a="flip">Show back ▾</button>` +
       `<div class="back"${open ? "" : " hidden"}></div></article>`;
   }
-  const backHtml = (c) => (c.a ? `<div class="key"><span class="arrow" aria-hidden="true">👉</span>${c.a}</div>` : "") + c.b +
+  // The phrases on the Phrases page that come from this card (ph, filled in at build time). A tap opens that phrase there.
+  const PHRASES = "https://joyfulsteps.github.io/english-phrases/dict/#p=";
+  const PH_SHOW = 6;
+  const phrHtml = (c, all) => !c.ph ? "" :
+    `<div class="phr"><span class="lbl">Trong Phrases</span>` +
+    (all ? c.ph : c.ph.slice(0, PH_SHOW)).map(([id, p]) => `<a href="${PHRASES}${encodeURIComponent(id)}" target="_blank" rel="noopener" data-a="ext" data-win="ws_phrases">${esc(p)}</a>`).join(" · ") +
+    (!all && c.ph.length > PH_SHOW ? ` <button type="button" class="phmore" data-a="phmore">+${c.ph.length - PH_SHOW} nữa</button>` : "") + `</div>`;
+  const backHtml = (c, all) => (c.a ? `<div class="key"><span class="arrow" aria-hidden="true">👉</span>${c.a}</div>` : "") + c.b + phrHtml(c, all) +
     (c.tags.length ? `<div class="tags">${c.tags.map((t) => `<a href="#q=${encodeURIComponent(t)}">#${esc(t)}</a>`).join("")}</div>` : "") +
     `<button type="button" class="close" data-a="flip">Hide back ▴</button>`;
 
@@ -368,6 +375,7 @@
         break;
       }
       case "go": ev.preventDefault(); go(cards[i].id); break;
+      case "phmore": el.querySelector(".back").innerHTML = backHtml(cards[i], true); break;
       case "star": {
         const id = cards[i].id;
         const m = mine[id] || { n: 0, first: today() };
