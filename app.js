@@ -128,12 +128,21 @@
       const el = document.getElementById(p.id);
       if (el) {
         if (showAll) fillAround(el);
-        scrollTo(0, Math.max(0, el.getBoundingClientRect().top + scrollY - headBottom() - (p.off || 0)));
+        redo = () => scrollTo(0, Math.max(0, el.getBoundingClientRect().top + scrollY - headBottom() - (p.off || 0)));
+        redo();
       }
     } else scrollTo(0, p.y || 0);
     trackLesson();
     setTimeout(() => { restoring = false; }, 150);
   }
+  // The first jump can land early: fonts that arrive later (emoji ⭐) change card heights.
+  // Line the card up again once they are in, unless you have already moved the page yourself.
+  let redo = null;
+  let moved = false;
+  ["touchstart", "wheel", "keydown", "mousedown"].forEach((t) => addEventListener(t, () => { moved = true; }, { passive: true, once: true }));
+  const again = () => { if (redo && !moved) redo(); };
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(again, 60));
+  addEventListener("load", () => setTimeout(again, 60));
   let placeTimer = 0;
   addEventListener("scroll", () => { clearTimeout(placeTimer); placeTimer = setTimeout(savePlace, 200); }, { passive: true });
   addEventListener("pagehide", savePlace);
@@ -163,7 +172,8 @@
   }
   function land(target, card) {
     if (showAll) fillAround(card);
-    target.scrollIntoView({ block: "start" });
+    redo = () => target.scrollIntoView({ block: "start" });
+    redo();
   }
 
   function goCard(i) {
