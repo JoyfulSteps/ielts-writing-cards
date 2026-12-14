@@ -1,10 +1,11 @@
-// Offline support. eb28e9b98d is filled in by build_site.py, so each build refreshes the cached files.
-const BUILD = "eb28e9b98d";
+// Offline support. 277ff88bd5 is filled in by build_site.py, so each build refreshes the cached files.
+const BUILD = "277ff88bd5";
 const APP_CACHE = "wcards-app-" + BUILD;
 const APP_FILES = ["./", "index.html", "app.css", "app.js", "search.js", "data.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (ev) => {
-  ev.waitUntil(caches.open(APP_CACHE).then((c) => c.addAll(APP_FILES)).then(() => self.skipWaiting()));
+  // cache: "reload" so a new build never stores an old file from the browser's HTTP cache
+  ev.waitUntil(caches.open(APP_CACHE).then((c) => c.addAll(APP_FILES.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (ev) => {
@@ -16,5 +17,6 @@ self.addEventListener("activate", (ev) => {
 self.addEventListener("fetch", (ev) => {
   const url = new URL(ev.request.url);
   if (ev.request.method !== "GET" || url.origin !== location.origin) return;
-  ev.respondWith(caches.match(ev.request, { ignoreSearch: true }).then((hit) => hit || fetch(ev.request)));
+  // Only this site's own cache: other pages on joyfulsteps.github.io keep their own (sometimes older) copies of shared files.
+  ev.respondWith(caches.open(APP_CACHE).then((c) => c.match(ev.request, { ignoreSearch: true })).then((hit) => hit || fetch(ev.request)));
 });
