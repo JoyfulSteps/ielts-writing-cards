@@ -95,6 +95,52 @@
   let ticking = false;
   addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; trackLesson(); }); } }, { passive: true });
 
+  // ---------- keep the place: the card at the top of the screen ----------
+  // Saved in this history entry (so Back comes back here, not to the top of the lesson) and on the device
+  // (so the app opens where you stopped). Restored by route() when the entry already has a place.
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  const headBottom = () => $("bar").getBoundingClientRect().bottom;
+  function placeNow() {
+    if (book.hidden) return { v: "results", y: Math.round(scrollY), shown };
+    const top = headBottom();
+    for (const s of book.children) {
+      const r = s.getBoundingClientRect();
+      if (r.bottom <= top) continue;
+      for (const c of s.querySelectorAll(".card")) {
+        const cr = c.getBoundingClientRect();
+        if (cr.bottom > top + 4) return { v: "book", id: c.id, off: Math.round(cr.top - top) };
+      }
+      return { v: "book", id: s.id, off: Math.round(r.top - top) };
+    }
+    return { v: "book", id: null, off: 0 };
+  }
+  let restoring = false;
+  let started = false;
+  function savePlace() {
+    if (restoring || !started) return;
+    const p = placeNow();
+    try { history.replaceState({ ...(history.state || {}), place: p }, ""); } catch { /* too many calls: next one */ }
+    if (p.v === "book") store.set("place", p);
+  }
+  function putBack(p) {
+    restoring = true;
+    if (p.v === "book" && p.id) {
+      const el = document.getElementById(p.id);
+      if (el) {
+        if (showAll) fillAround(el);
+        scrollTo(0, Math.max(0, el.getBoundingClientRect().top + scrollY - headBottom() - (p.off || 0)));
+      }
+    } else scrollTo(0, p.y || 0);
+    trackLesson();
+    setTimeout(() => { restoring = false; }, 150);
+  }
+  let placeTimer = 0;
+  addEventListener("scroll", () => { clearTimeout(placeTimer); placeTimer = setTimeout(savePlace, 200); }, { passive: true });
+  addEventListener("pagehide", savePlace);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") savePlace(); });
+  // A link inside the page makes a new history entry: write down the place first
+  document.addEventListener("click", (ev) => { if (ev.target.closest && ev.target.closest('a[href^="#"]')) { clearTimeout(placeTimer); savePlace(); } }, true);
+
   function showBook() {
     results.hidden = true;
     results.innerHTML = "";
@@ -110,12 +156,13 @@
   function flash(el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
   // With every back shown, backs above the target fill in after the jump and push it down.
   // Fill the nearby ones first so the jump lands where it should.
+  function fillAround(card) {
+    const list = [...book.querySelectorAll(".card")];
+    const at = card ? Math.max(0, list.indexOf(card)) : 0;
+    for (let k = Math.max(0, at - 40); k < Math.min(list.length, at + 12); k++) fill(list[k]);
+  }
   function land(target, card) {
-    if (showAll) {
-      const list = [...book.querySelectorAll(".card")];
-      const at = card ? list.indexOf(card) : 0;
-      for (let k = Math.max(0, at - 40); k < Math.min(list.length, at + 12); k++) fill(list[k]);
-    }
+    if (showAll) fillAround(card);
     target.scrollIntoView({ block: "start" });
   }
 
@@ -149,12 +196,28 @@
 
   // ---------- links inside the page: #W3D2-S-01, #W3D2, #q=…, #mine ----------
   function go(hash) {
+    clearTimeout(placeTimer);
+    savePlace();
     if (location.hash === "#" + hash) route();
     else location.hash = hash;
   }
   function route() {
     const h = decodeURIComponent(location.hash.slice(1));
-    if (!h) { if (!qBox.value.trim()) showBook(); return; }
+    // Back, Forward or a reload: this entry already has a place, so go back to it instead of jumping again
+    const back = history.state && history.state.place;
+    if (back) {
+      if (back.v === "book") { clearBox(); showBook(); putBack(back); return; }
+      if (h.startsWith("q=")) { qBox.value = h.slice(2); runSearch(false, back.shown); putBack(back); return; }
+      if (h === "mine") { clearBox(); showMine(); putBack(back); return; }
+    }
+    if (!h) {
+      if (!qBox.value.trim()) {
+        showBook();
+        const p = !started && store.get("place", null);   // opening the app: where you stopped last time
+        if (p) putBack(p);
+      }
+      return;
+    }
     if (h.startsWith("q=")) { qBox.value = h.slice(2); runSearch(false); return; }
     if (h === "mine") { clearBox(); showMine(); return; }
     const id = h.toUpperCase();
@@ -172,13 +235,13 @@
   let typeOnly = null;
   let shown = PAGE;
   function clearBox() { qBox.value = ""; last = null; }
-  function runSearch(updateHash) {
+  function runSearch(updateHash, keepShown) {
     const q = qBox.value.trim();
     if (updateHash) history.replaceState(null, "", q ? "#q=" + encodeURIComponent(q) : location.pathname + location.search);
     if (!q) { last = null; showBook(); return; }
     last = { q, r: window.WritingSearch.search(index, q) };
     typeOnly = null;
-    shown = PAGE;
+    shown = keepShown || PAGE;
     renderResults();
   }
   function renderResults() {
@@ -396,6 +459,7 @@
   renderBook();
   showWhere();
   route();
+  started = true;
 
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
